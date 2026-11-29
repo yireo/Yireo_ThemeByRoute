@@ -62,8 +62,80 @@ class ApplyThemeByRouteTest extends TestCase
         $this->expectTheme('Loki/luma');
         $this->config->method('getMap')->willReturn(['Loki/luma' => ['about-us']]);
 
-        $request = $this->createRequest('cms', 'cms_page_view', '/about-us/?a=b?c');
+        $request = $this->createRequest('cms', 'cms_page_view', '/about-us/?a=b?c', '/about-us/');
         $this->createObserver()->execute($this->createEvent($request));
+    }
+
+    public function testMatchesPathInfoInsteadOfRequestUriWithBasePath(): void
+    {
+        $this->expectTheme('Loki/luma');
+        $this->config->method('getMap')->willReturn(['Loki/luma' => ['about-us']]);
+
+        $request = $this->createRequest('cms', 'cms_page_view', '/index.php/about-us/', '/about-us/');
+        $this->createObserver()->execute($this->createEvent($request));
+    }
+
+    public function testMatchesPathInfoInsteadOfRequestUriWithStoreCode(): void
+    {
+        $this->expectTheme('Loki/luma');
+        $this->config->method('getMap')->willReturn(['Loki/luma' => ['customer/account/login']]);
+
+        $request = $this->createRequest('customer', 'customer_account_index', '/default/customer/account/login/', '/customer/account/login/');
+        $this->createObserver()->execute($this->createEvent($request));
+    }
+
+    public function testRequestUriWithBasePathAloneDoesNotMatch(): void
+    {
+        $this->expectNoTheme();
+        $this->config->method('getMap')->willReturn(['Loki/luma' => ['index.php/about-us']]);
+
+        $request = $this->createRequest('cms', 'cms_page_view', '/index.php/about-us/', '/about-us/');
+        $this->createObserver()->execute($this->createEvent($request));
+    }
+
+    public function testMatchesUnderscoreFullActionName(): void
+    {
+        $this->expectTheme('Loki/luma');
+        $this->config->method('getMap')->willReturn(['Loki/luma' => ['cms_index_index']]);
+
+        $this->createObserver()->execute($this->createEvent($this->createRequest()));
+    }
+
+    public function testFullActionNameIsCaseInsensitive(): void
+    {
+        $this->expectTheme('Loki/luma');
+        $this->config->method('getMap')->willReturn(['Loki/luma' => ['CMS/Index/Index']]);
+
+        $this->createObserver()->execute($this->createEvent($this->createRequest()));
+    }
+
+    public function testWhitespaceRouteIsSkipped(): void
+    {
+        $this->expectNoTheme();
+        $this->config->method('getMap')->willReturn(['Loki/luma' => [" \t\n "]]);
+
+        $this->createObserver()->execute($this->createEvent($this->createRequest('', '', '/', '/')));
+    }
+
+    public function testMissingRouteNameDoesNotMatch(): void
+    {
+        $this->expectNoTheme();
+        $this->config->method('getMap')->willReturn(['Loki/luma' => ['cms']]);
+
+        $request = $this->createStub(Http::class);
+        $request->method('getRouteName')->willReturn(null);
+        $request->method('getFullActionName')->willReturn('__');
+        $request->method('getOriginalPathInfo')->willReturn('/foo');
+
+        $this->createObserver()->execute($this->createEvent($request));
+    }
+
+    public function testEmptyMapDoesNothing(): void
+    {
+        $this->expectNoTheme();
+        $this->config->method('getMap')->willReturn([]);
+
+        $this->createObserver()->execute($this->createEvent($this->createRequest()));
     }
 
     public function testNoMatch(): void
@@ -143,12 +215,14 @@ class ApplyThemeByRouteTest extends TestCase
     private function createRequest(
         string $routeName = 'cms',
         string $fullActionName = 'cms_index_index',
-        string $requestUri = '/'
+        string $requestUri = '/',
+        ?string $pathInfo = null
     ): Http {
         $request = $this->createStub(Http::class);
         $request->method('getRouteName')->willReturn($routeName);
         $request->method('getFullActionName')->willReturn($fullActionName);
         $request->method('getRequestUri')->willReturn($requestUri);
+        $request->method('getOriginalPathInfo')->willReturn($pathInfo ?? $requestUri);
 
         return $request;
     }

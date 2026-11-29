@@ -46,7 +46,7 @@ class ApplyThemeByRoute implements ObserverInterface
     {
         $currentRouteName = (string)$request->getRouteName();
         $fullAction = (string)$request->getFullActionName();
-        $requestUri = trim(explode('?', (string)$request->getRequestUri(), 2)[0], '/');
+        $pathInfo = trim(explode('?', (string)$request->getOriginalPathInfo(), 2)[0], '/');
 
         foreach ($routes as $route) {
             $route = trim((string)$route, " \f\n\r\t\v\x00");
@@ -62,7 +62,7 @@ class ApplyThemeByRoute implements ObserverInterface
                 return true;
             }
 
-            if ($requestUri === $route) {
+            if ($pathInfo === trim($route, '/')) {
                 return true;
             }
         }
