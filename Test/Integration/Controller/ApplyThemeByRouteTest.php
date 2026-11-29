@@ -3,8 +3,15 @@ declare(strict_types=1);
 
 namespace Yireo\ThemeByRoute\Test\Integration\Controller;
 
+use Magento\Framework\App\Request\Http as HttpRequest;
+use Magento\Framework\App\RequestInterface;
+use Magento\Framework\App\Response\Http as HttpResponse;
+use Magento\Framework\App\ResponseInterface;
+use Magento\Framework\ObjectManagerInterface;
 use Magento\Framework\View\DesignInterface;
-use Magento\TestFramework\TestCase\AbstractController;
+use Magento\TestFramework\Helper\Bootstrap;
+use Magento\TestFramework\ObjectManager as TestObjectManager;
+use PHPUnit\Framework\TestCase;
 use Yireo\ThemeByRoute\Test\Integration\ThemeMapFile;
 
 /**
@@ -13,22 +20,27 @@ use Yireo\ThemeByRoute\Test\Integration\ThemeMapFile;
  * @magentoDbIsolation enabled
  * @magentoCache full_page disabled
  */
-class ApplyThemeByRouteTest extends AbstractController
+class ApplyThemeByRouteTest extends TestCase
 {
     private const TARGET_THEME = 'Magento/blank';
 
     private ThemeMapFile $themeMapFile;
+    private ObjectManagerInterface $objectManager;
 
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->objectManager = Bootstrap::getObjectManager();
+        if ($this->objectManager instanceof TestObjectManager) {
+            $this->objectManager->removeSharedInstance(RequestInterface::class);
+            $this->objectManager->removeSharedInstance(ResponseInterface::class);
+        }
+
         $this->themeMapFile = ThemeMapFile::create();
     }
 
     protected function tearDown(): void
     {
         $this->themeMapFile->restore();
-        parent::tearDown();
     }
 
     public function testDefaultThemeIsNotTheTargetTheme(): void
@@ -113,8 +125,26 @@ class ApplyThemeByRouteTest extends AbstractController
         $this->assertSame(self::TARGET_THEME, $this->getCurrentThemeCode());
     }
 
+    private function dispatch(string $uri): void
+    {
+        $request = $this->objectManager->get(RequestInterface::class);
+        $this->assertInstanceOf(HttpRequest::class, $request);
+        $request->setDispatched(false);
+        $request->setRequestUri($uri);
+
+        Bootstrap::getInstance()->runApp();
+    }
+
+    private function getResponse(): HttpResponse
+    {
+        $response = $this->objectManager->get(ResponseInterface::class);
+        $this->assertInstanceOf(HttpResponse::class, $response);
+
+        return $response;
+    }
+
     private function getCurrentThemeCode(): string
     {
-        return (string)$this->_objectManager->get(DesignInterface::class)->getDesignTheme()->getCode();
+        return (string)$this->objectManager->get(DesignInterface::class)->getDesignTheme()->getCode();
     }
 }

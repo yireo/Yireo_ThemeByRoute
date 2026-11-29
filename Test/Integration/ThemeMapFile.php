@@ -6,6 +6,7 @@ namespace Yireo\ThemeByRoute\Test\Integration;
 use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\Filesystem\Driver\File;
 use Magento\TestFramework\Helper\Bootstrap;
+use Magento\TestFramework\ObjectManager as TestObjectManager;
 use Yireo\ThemeByRoute\Config\Config;
 
 class ThemeMapFile
@@ -32,7 +33,7 @@ class ThemeMapFile
     public function write(array|string $data): void
     {
         $this->file->filePutContents($this->path, is_string($data) ? $data : json_encode($data));
-        Bootstrap::getObjectManager()->removeSharedInstance(Config::class);
+        $this->resetConfig();
     }
 
     public function delete(): void
@@ -41,18 +42,26 @@ class ThemeMapFile
             $this->file->deleteFile($this->path);
         }
 
-        Bootstrap::getObjectManager()->removeSharedInstance(Config::class);
+        $this->resetConfig();
     }
 
     public function restore(): void
     {
         if ($this->backup !== null) {
             $this->file->filePutContents($this->path, $this->backup);
-            Bootstrap::getObjectManager()->removeSharedInstance(Config::class);
+            $this->resetConfig();
             return;
         }
 
         $this->delete();
+    }
+
+    private function resetConfig(): void
+    {
+        $objectManager = Bootstrap::getObjectManager();
+        if ($objectManager instanceof TestObjectManager) {
+            $objectManager->removeSharedInstance(Config::class);
+        }
     }
 
     private function backup(): void
