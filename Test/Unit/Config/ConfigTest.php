@@ -151,14 +151,62 @@ class ConfigTest extends TestCase
         $this->assertSame(['Loki/valid' => ['cms']], $this->createConfig($json)->getMap());
     }
 
-    public function testAdvancedSyntaxReturnsFirstMatch(): void
+    public function testAdvancedSyntaxMergesAllMatchingEntries(): void
     {
         $json = '[
             {"scope_type": "website", "scope_code": "base", "theme": "Loki/first", "pages": ["cms"]},
-            {"scope_type": "store", "scope_code": "default", "theme": "Loki/second", "pages": ["cms"]}
+            {"scope_type": "store", "scope_code": "default", "theme": "Loki/second", "pages": ["checkout"]}
         ]';
 
-        $this->assertSame(['Loki/first' => ['cms']], $this->createConfig($json)->getMap());
+        $this->assertSame(
+            ['Loki/first' => ['cms'], 'Loki/second' => ['checkout']],
+            $this->createConfig($json)->getMap()
+        );
+    }
+
+    public function testAdvancedSyntaxMergesPagesOfSameTheme(): void
+    {
+        $json = '[
+            {"scope_type": "website", "scope_code": "base", "theme": "Loki/luma", "pages": ["cms", "checkout"]},
+            {"scope_type": "store", "scope_code": "default", "theme": "Loki/luma", "pages": ["checkout", "customer"]}
+        ]';
+
+        $this->assertSame(['Loki/luma' => ['cms', 'checkout', 'customer']], $this->createConfig($json)->getMap());
+    }
+
+    public function testAdvancedSyntaxIgnoresEntriesOfOtherScopes(): void
+    {
+        $json = '[
+            {"scope_type": "website", "scope_code": "other", "theme": "Loki/other", "pages": ["cms"]},
+            {"scope_type": "store", "scope_code": "default", "theme": "Loki/luma", "pages": ["checkout"]},
+            {"scope_type": "group", "scope_code": "other", "theme": "Loki/luma", "pages": ["cms"]}
+        ]';
+
+        $this->assertSame(['Loki/luma' => ['checkout']], $this->createConfig($json)->getMap());
+    }
+
+    public function testAdvancedSyntaxSkipsEntriesWithoutScopeOrPages(): void
+    {
+        $json = '[
+            {"scope_code": "default", "theme": "Loki/a", "pages": ["cms"]},
+            {"scope_type": "store", "theme": "Loki/b", "pages": ["cms"]},
+            {"scope_type": "store", "scope_code": "default", "theme": "Loki/c"},
+            42,
+            null,
+            {"scope_type": "store", "scope_code": "default", "theme": "Loki/d", "pages": ["cms"]}
+        ]';
+
+        $this->assertSame(['Loki/d' => ['cms']], $this->createConfig($json)->getMap());
+    }
+
+    public function testEmptyObjectReturnsEmptyMap(): void
+    {
+        $this->assertSame([], $this->createConfig('{}')->getMap());
+    }
+
+    public function testEmptyListReturnsEmptyMap(): void
+    {
+        $this->assertSame([], $this->createConfig('[]')->getMap());
     }
 
     public function testFileIsReadOncePerInstance(): void

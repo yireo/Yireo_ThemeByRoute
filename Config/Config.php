@@ -71,18 +71,18 @@ class Config
             return $this->filterMap($data);
         }
 
+        $map = [];
         foreach ($data as $value) {
-            if (!is_array($value) || !is_string($value['theme'] ?? null)) {
+            if (!is_array($value) || !is_string($value['theme'] ?? null) || !$this->matchesScope($value)) {
                 continue;
             }
 
-            $map = $this->filterMap([$value['theme'] => $value['pages'] ?? null]);
-            if ($map !== [] && $this->matchesScope($value)) {
-                return $map;
+            foreach ($this->filterMap([$value['theme'] => $value['pages'] ?? null]) as $themeCode => $pages) {
+                $map[$themeCode] = array_values(array_unique(array_merge($map[$themeCode] ?? [], $pages)));
             }
         }
 
-        return [];
+        return $map;
     }
 
     private function matchesScope(array $value): bool
