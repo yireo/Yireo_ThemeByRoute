@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.4] - 08 December 2026
+### Fixed
+- URL-based routes now match on installs with /index.php/, a subdirectory or store codes in the URL
+- The advanced config syntax now merges all entries matching the current scope, so one scope can map different themes to different pages
+
+### Changed
+- Document route matching, advanced scopes and cache flushing in the README
+
 ## [1.1.3] - 26 November 2026
 ### Fixed
 - Fix TypeError on every frontend request when the advanced config has no matching website, group or store
